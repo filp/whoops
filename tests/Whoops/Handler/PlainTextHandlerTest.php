@@ -446,4 +446,31 @@ class PlainTextHandlerTest extends TestCase
         $this->assertCount(2, $values);
         $this->assertEquals($args[1], $values[1]->getArgs());
     }
+
+    /**
+     * @covers Whoops\Handler\PlainTextHandler::getFrameArgsOutput
+     */
+    public function testDiscardingFrameArgsClosesOutputBuffer()
+    {
+        $handler = $this->getHandler();
+        $handler->addTraceToOutput(true);
+        $handler->addTraceFunctionArgsToOutput(true);
+        $handler->setTraceFunctionArgsOutputLimit(0);
+
+        $run = $this->getRunInstance();
+        $run->allowQuit(false);
+        $run->writeToOutput(false);
+        $run->pushHandler($handler);
+
+        $level = ob_get_level();
+        $text = $run->handleException($this->getException());
+        $levelAfter = ob_get_level();
+
+        while (ob_get_level() > $level) {
+            ob_end_clean();
+        }
+
+        $this->assertStringContains('Arguments dump length greater than 0 Bytes. Discarded.', $text);
+        $this->assertSame($level, $levelAfter);
+    }
 }
