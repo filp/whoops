@@ -79,6 +79,11 @@ class XmlResponseHandler extends Handler
             // Delete any char not allowed in XML element names
             $key = preg_replace('/[^a-z0-9\-\_\.\:]/i', '', $key);
 
+            // An element name must not be empty and must start with a letter or an underscore
+            if (!preg_match('/^[a-z_]/i', $key)) {
+                $key = "unknownNode_" . $key;
+            }
+
             if (is_array($value)) {
                 $child = $node->addChild($key);
                 self::addDataToNode($child, $value);
