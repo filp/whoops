@@ -52,6 +52,62 @@ class XmlResponseHandlerTest extends TestCase
     }
 
     /**
+     * @dataProvider invalidElementNameKeyProvider
+     */
+    public function testTraceArgumentKeysThatAreInvalidElementNames($key)
+    {
+        $previous = ini_set('zend.exception_ignore_args', '0');
+
+        try {
+            $exception = $this->throwWithArgument([$key => 'value']);
+        } finally {
+            ini_set('zend.exception_ignore_args', $previous);
+        }
+
+        $handler = new XmlResponseHandler();
+        $handler->addTraceToOutput(true);
+
+        $run = $this->getRunInstance();
+        $run->pushHandler($handler);
+        $run->addFrameFilter(function ($frame) {
+            return $frame->getFunction() === 'thrower';
+        });
+        $run->register();
+
+        ob_start();
+        $run->handleException($exception);
+        $data = ob_get_clean();
+
+        $this->assertTrue($this->isValidXml($data));
+        $this->assertStringContains('value', $data);
+    }
+
+    public static function invalidElementNameKeyProvider()
+    {
+        return [
+            'empty string'           => [''],
+            'only invalid chars'     => ['!!!'],
+            'starts with a digit'    => ['2024-01-01'],
+            'starts with a hyphen'   => ['-flag'],
+            'starts with a period'   => ['.hidden'],
+        ];
+    }
+
+    private function throwWithArgument(array $argument)
+    {
+        try {
+            $this->thrower($argument);
+        } catch (RuntimeException $exception) {
+            return $exception;
+        }
+    }
+
+    private function thrower(array $argument)
+    {
+        throw new RuntimeException('thrown');
+    }
+
+    /**
      * Helper for testSimpleValid*
      */
     private function checkField(\SimpleXMLElement $xml, $field, $value)
