@@ -52,6 +52,34 @@ class XmlResponseHandlerTest extends TestCase
     }
 
     /**
+     * @dataProvider messageProvider
+     */
+    public function testMessage($message, $expected)
+    {
+        $run = $this->getRunInstance();
+        $run->pushHandler(new XmlResponseHandler());
+        $run->register();
+
+        ob_start();
+        $run->handleException(new RuntimeException($message));
+        $data = ob_get_clean();
+
+        $this->assertTrue($this->isValidXml($data));
+        $this->checkField(simplexml_load_string($data), 'message', $expected);
+    }
+
+    public static function messageProvider()
+    {
+        return [
+            'markup'             => ['<b> & &amp; "quotes"', '<b> & &amp; "quotes"'],
+            'line breaks'        => ["one\n\ttwo", "one\n\ttwo"],
+            'invalid UTF-8'      => ["position 1 (\xc3): février", "position 1 (\u{FFFD}): février"],
+            'control characters' => ["\x1b[31mred\x1b[0m", "\u{FFFD}[31mred\u{FFFD}[0m"],
+            'NUL byte'           => ["before\0after", "before\u{FFFD}after"],
+        ];
+    }
+
+    /**
      * @dataProvider invalidElementNameKeyProvider
      */
     public function testTraceArgumentKeysThatAreInvalidElementNames($key)
