@@ -75,7 +75,14 @@ class JsonResponseHandler extends Handler
             ];
         }
 
-        echo json_encode($response, defined('JSON_PARTIAL_OUTPUT_ON_ERROR') ? JSON_PARTIAL_OUTPUT_ON_ERROR : 0);
+        $options = defined('JSON_PARTIAL_OUTPUT_ON_ERROR') ? JSON_PARTIAL_OUTPUT_ON_ERROR : 0;
+
+        // Without this flag (PHP 7.2+) a string that is not valid UTF-8 is output as null
+        if (defined('JSON_INVALID_UTF8_SUBSTITUTE')) {
+            $options |= JSON_INVALID_UTF8_SUBSTITUTE;
+        }
+
+        echo json_encode($response, $options);
 
         return Handler::QUIT;
     }

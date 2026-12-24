@@ -28,10 +28,12 @@ class JsonResponseHandlerTest extends TestCase
     }
 
     /**
-     * @param  bool  $withTrace
+     * @param  bool   $withTrace
+     * @param  bool   $jsonApi
+     * @param  string $message
      * @return array
      */
-    private function getJsonResponseFromHandler($withTrace = false, $jsonApi = false)
+    private function getJsonResponseFromHandler($withTrace = false, $jsonApi = false, $message = 'test message')
     {
         $handler = $this->getHandler();
         $handler->setJsonApi($jsonApi);
@@ -41,7 +43,7 @@ class JsonResponseHandlerTest extends TestCase
         $run->pushHandler($handler);
         $run->register();
 
-        $exception = $this->getException();
+        $exception = $this->getException($message);
         ob_start();
         $run->handleException($exception);
         $json = json_decode(ob_get_clean(), true);
@@ -118,5 +120,19 @@ class JsonResponseHandlerTest extends TestCase
         $this->assertArrayNotHasKey('trace', $json['errors']);
     }
 
- 
+    /**
+     * @requires PHP 7.2
+     * @covers Whoops\Handler\JsonResponseHandler::handle
+     */
+    public function testKeepsTextThatIsNotValidUtf8()
+    {
+        // PHP writes this message for new DateTime('février 2026') and repeats only the first byte of the "é"
+        $message = "Failed to parse time string (février 2026) at position 1 (\xc3): Unexpected character";
+        $expected = "Failed to parse time string (février 2026) at position 1 (\u{FFFD}): Unexpected character";
+
+        $json = $this->getJsonResponseFromHandler($withTrace = true, $jsonApi = false, $message);
+
+        $this->assertSame($expected, $json['error']['message']);
+        $this->assertSame([$expected], $json['error']['trace'][0]['args']);
+    }
 }

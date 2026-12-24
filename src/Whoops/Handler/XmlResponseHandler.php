@@ -88,7 +88,9 @@ class XmlResponseHandler extends Handler
                 $child = $node->addChild($key);
                 self::addDataToNode($child, $value);
             } else {
-                $value = str_replace('&', '&amp;', print_r($value, true));
+                // Escape the value and replace invalid UTF-8 and characters that XML does not allow
+                $flags = ENT_NOQUOTES | ENT_SUBSTITUTE | ENT_DISALLOWED | ENT_XML1;
+                $value = htmlspecialchars(print_r($value, true), $flags, 'UTF-8');
                 $node->addChild($key, $value);
             }
         }
